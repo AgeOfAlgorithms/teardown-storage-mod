@@ -15,7 +15,7 @@ Press **E** on a bed, a desk, a crate or a toilet and it opens like a chest: its
 - Everybody sees the same contents: what one player hides, another can find.
 
 ## Which furniture
-- **The furniture models the game itself ships**, on any map that uses them: beds, sofas, desks, drawers, cabinets, trunks, crates, boxes, suitcases, barrels, trash cans, dumpsters, bathtubs, washing machines, mailboxes and more. A bed holds 2 stacks, a desk 4, a dumpster 6.
+- **The furniture models the game itself ships**, on any map that uses them: beds, sofas, desks, drawers, cabinets, fridges, shelves, bookshelves, kitchen counters, trunks, crates, boxes, suitcases, barrels, trash cans, dumpsters, bathtubs, plant pots, buckets, cash registers and more - about 1,400 models. A plant pot holds 1 stack, a bed 2, a desk 4, a dumpster 6.
 - Furniture that already opens by itself (a wardrobe with real doors, a locker) is left alone.
 - Anything a map marked as storage: a bunk, a berth, a key cabinet, a loose crate you can carry off.
 - **Furniture another modder modelled themselves is not recognised**, unless their map marks it (two tags, see below).
