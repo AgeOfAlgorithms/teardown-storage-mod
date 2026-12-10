@@ -1,0 +1,6 @@
+name = Storage
+author = AgeOfAlgorithms and Claude
+description = Boxes and furniture that hold items of the McPuppet Inventory System: press E on a bed, a toilet, a desk or a crate and move things between it and your inventory. Hide what you carry, find what others hid. Break the furniture and what was inside falls out. Works with the furniture models the game itself ships, on any map, and with anything a map marked as storage. Furniture another modder modelled themselves is NOT recognised unless their map marks it (two tags; API.md in the mod's folder).
+tags = Gameplay
+version = 2
+preview = preview_td.jpg
