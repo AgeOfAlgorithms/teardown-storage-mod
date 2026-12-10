@@ -315,6 +315,12 @@ local function declare(b)
 	end
 end
 
+local openedT, closeAsk = {}, {}    -- player -> when its container opened; player -> it pressed E on its own machine
+
+function server.storageClose(p)
+	if opened[p] then closeAsk[p] = true end
+end
+
 local function shut(p)
 	local b = opened[p]
 	opened[p] = nil
@@ -420,7 +426,10 @@ function server.tick(dt)
 		local o = opened[p]
 		local now = GetInt("inventory.picked." .. p)
 		if o then
-			local gone = off or GetPlayerHealth(p) <= 0 or not served(p) or GetString("inventory.open." .. p) ~= o.cid
+			-- E again shuts it (the host reads the press; a client whose screen swallows the action says so itself)
+			local again = (InputPressed("interact", p) or closeAsk[p]) and GetTime() - (openedT[p] or 0) > 0.3
+			closeAsk[p] = nil
+			local gone = off or again or GetPlayerHealth(p) <= 0 or not served(p) or GetString("inventory.open." .. p) ~= o.cid
 			if not gone then
 				local mn, mx = boundsOf(o)
 				local e = GetPlayerEyeTransform(p).pos
@@ -442,6 +451,7 @@ function server.tick(dt)
 				else
 					declare(b)
 					opened[p] = b
+					openedT[p] = GetTime()
 					SetString("inventory.open." .. p, b.cid)
 					SetString("storage.opened." .. p, b.cid)
 				end
@@ -469,6 +479,7 @@ end
 
 function client.tick(dt)
 	furniture()
+	if InputPressed("e") or InputPressed("interact") then ServerCall("server.storageClose", GetLocalPlayer()) end
 	scanT = scanT - dt
 	if scanT <= 0 then
 		scanT = STORAGE_SCAN

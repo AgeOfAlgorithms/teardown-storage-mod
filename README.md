@@ -2,13 +2,15 @@
 
 ![Storage](preview.jpg)
 
+On the Steam Workshop: [Storage](https://steamcommunity.com/sharedfiles/filedetails/?id=3853780218)
+
 Press **E** on a bed, a desk, a crate or a toilet and it opens like a chest: its slots on the left, your inventory on the right. Hide what you carry, find what others hid.
 
 **Needs the [McPuppet Inventory System](https://steamcommunity.com/sharedfiles/filedetails/?id=3840357667)**: what you store are its items, and the panel is its screen. Without it this mod does nothing, and nothing breaks.
 
 ## How it works
 - Look at a piece of furniture from close by. When it can hold things you see **E: open** and its name.
-- Drag items across, or right-click one to send it to the other side. Big furniture has more than one page.
+- Drag items across, or right-click one to send it to the other side. Big furniture has more than one page. E again (or I) closes it.
 - **Break the furniture and everything in it falls out.** What is left of it no longer stores anything.
 - Everybody sees the same contents: what one player hides, another can find.
 
@@ -43,7 +45,7 @@ Join the [Discord community](https://discord.gg/gNpRewdkxf) to post bug reports 
 
 ## Install
 
-Clone this repository into
+Subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3853780218), or clone this repository into
 `Documents/Teardown/mods/storage`. Enable it under **Global mods** (in multiplayer the host does).
 
 ## Credits
