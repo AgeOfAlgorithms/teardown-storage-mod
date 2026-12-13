@@ -20,6 +20,11 @@
 --   by itself on any map, unless the host switched that off in the options or
 --   storage.nofurniture = true                           (every machine, before the first second) the map says no;
 --   a body or a shape tagged nostorage                   is never taken
+--   The back of every vehicle (cars, vans, trucks: its last third, from behind it) is a boot that opens with E,
+--   unless the host
+--   switched that off in the options or
+--   storage.novehicles = true                            (every machine) the map says no;
+--   a vehicle (or its body) tagged nostorage             has no boot
 --   storage.api = 1                                      (every machine) this mod runs
 --   storage.off = true                                   (host) nothing opens (a game mode's choice)
 --   storage.opened.<player> = "<cid>"                    (host, written here) the container that player has open
@@ -39,7 +44,9 @@ STORAGE_BROKEN = 0.6        -- the share of its voxels left under which a contai
 STORAGE_MAX = 216           -- slots at most: six pages of the Inventory's container panel (6 x 6 a page; the user,
                             -- 2026-12-09: "some furnitures should be able to hold more than 36 ... flip pages")
 
-local boxes = {}            -- list of {kind = "body" | "shape" | "point", h, id, name, slots, lock, items, c, r, cid, vox0}
+local boxes = {}            -- list of {kind = "body" | "shape" | "point" | "vehicle", h, id, name, slots, lock, items, c, r,
+                            -- cid, vox0}; a vehicle: h = its main body, v = the vehicle, lmn / lmx = its boot's box
+                            -- in the body's frame
 local known = {}            -- "b<h>" / "s<h>" / "p<id>" -> its box (false: gone for good)
 local scanT = 0
 local nextCid = 0
@@ -50,6 +57,9 @@ local aim = nil             -- (client) the box the local player looks at
 local aimT = 0
 local furn = {state = 0, wait = 0}   -- the look for the game's own furniture: 0 waiting, 1 reading, 2 done
 STORAGE_FURN_STEP = 300     -- shapes read a tick in that look (Villa Gordon: 3,575 shapes)
+STORAGE_CAR_MIN = 2.5       -- m: a vehicle shorter than this has no boot (a moped, a lawn mower)
+local cars = {}             -- the boxes of kind "vehicle" (also in boxes)
+local age = 0               -- ticks this script has run (shapes may read wrong sizes in their first frames)
 
 local function prettyName(s)
 	if not s or s == "" then return "Storage" end
@@ -68,7 +78,33 @@ local function vec3(s)                                               -- "x y z" 
 	return tonumber(x), tonumber(y), tonumber(z)
 end
 
+-- A vehicle's boot: the back of its main body (lmn .. lmx in the body's frame), wherever the car now stands.
+local function bootBounds(b)
+	local t = GetBodyTransform(b.h)
+	local mn, mx = Vec(1e9, 1e9, 1e9), Vec(-1e9, -1e9, -1e9)
+	for i = 0, 7 do
+		local c = TransformToParentPoint(t, Vec((i % 2 == 0) and b.lmn[1] or b.lmx[1],
+			(math.floor(i / 2) % 2 == 0) and b.lmn[2] or b.lmx[2], (i < 4) and b.lmn[3] or b.lmx[3]))
+		for a = 1, 3 do
+			if c[a] < mn[a] then mn[a] = c[a] end
+			if c[a] > mx[a] then mx[a] = c[a] end
+		end
+	end
+	return mn, mx
+end
+
+-- Is this point of the world on the boot, for somebody whose eye is there? Only from behind the vehicle: at its
+-- sides E gets you in, as ever.
+local function inBoot(b, pt, eye)
+	local t = GetBodyTransform(b.h)
+	if TransformToLocalPoint(t, eye)[3] < b.lmx[3] - 0.2 then return false end
+	local l = TransformToLocalPoint(t, pt)
+	return l[1] >= b.lmn[1] - 0.15 and l[1] <= b.lmx[1] + 0.15 and l[2] >= b.lmn[2] - 0.15 and l[2] <= b.lmx[2] + 0.15
+		and l[3] >= b.lmn[3] - 0.05 and l[3] <= b.lmx[3] + 0.15
+end
+
 local function boundsOf(b)
+	if b.kind == "vehicle" then return bootBounds(b) end
 	if b.kind == "body" then return GetBodyBounds(b.h) end
 	if b.kind == "shape" then return GetShapeBounds(b.h) end
 	return VecSub(b.pos, b.half), VecAdd(b.pos, b.half)
@@ -122,6 +158,48 @@ local function scan()
 				half = Vec((sx or 0.6) / 2, (sy or 0.6) / 2, (sz or 0.6) / 2),
 				slots = slotsOf(GetString(k .. ".slots")), name = prettyName(GetString(k .. ".name")),
 				lock = GetString(k .. ".lock"), items = GetString(k .. ".items")})
+		end
+	end
+	-- vehicles: the back third of the main body (a vehicle's forward is its local -z, its back +z; seen in game
+	-- 2026-12-13). Not in the first second: a big shape may read a wrong size in its first frames.
+	if age > 60 and shared.storageVehicles == true and not GetBool("storage.novehicles") then
+		for _, v in ipairs(FindVehicles("", true)) do
+			local body = GetVehicleBody(v)
+			local key = "b" .. body
+			if body ~= 0 and known[key] == nil then
+				if HasTag(v, "nostorage") or HasTag(body, "nostorage") then
+					known[key] = false
+				else
+					local mn, mx = Vec(1e9, 1e9, 1e9), Vec(-1e9, -1e9, -1e9)
+					for _, sh in ipairs(GetBodyShapes(body)) do
+						local x, y, z, vs = GetShapeSize(sh)
+						local lt = GetShapeLocalTransform(sh)
+						for i = 0, 7 do
+							local c = TransformToParentPoint(lt, Vec((i % 2) * x * vs, (math.floor(i / 2) % 2) * y * vs, math.floor(i / 4) * z * vs))
+							for a = 1, 3 do
+								if c[a] < mn[a] then mn[a] = c[a] end
+								if c[a] > mx[a] then mx[a] = c[a] end
+							end
+						end
+					end
+					local len = mx[3] - mn[3]
+					local deep = math.min(2.5, math.max(1.0, len * 0.3))
+					-- (the driver's seat in the body's frame: a fork lift, a boat steered from the stern have no boot)
+					local seat = TransformToParentPoint(TransformToLocalTransform(GetBodyTransform(body), GetVehicleTransform(v)),
+						GetVehicleDriverPos(v))
+					if len >= STORAGE_CAR_MIN and mx[1] - mn[1] >= 1.0 and seat[3] > mx[3] - deep - 0.5 then
+						known[key] = false
+					elseif len >= STORAGE_CAR_MIN and mx[1] - mn[1] >= 1.0 then
+						local b = {kind = "vehicle", h = body, v = v, lmn = Vec(mn[1], mn[2], mx[3] - deep), lmx = mx,
+							slots = (len >= 6 and 12) or (len >= 5 and 8) or 6, name = (len >= 6) and "Cargo space" or "Car boot",
+							lock = "", items = "", nodrive0 = HasTag(v, "nodrive")}
+						add(key, b)
+						cars[#cars + 1] = b
+					elseif len > 0.5 then
+						known[key] = false                                     -- (too small; under 0.5: not read yet, look again)
+					end
+				end
+			end
 		end
 	end
 end
@@ -250,6 +328,9 @@ local function aimed(p)
 					end
 				end
 			end
+			if on and on.kind == "vehicle" and not (alive(on) and inBoot(on, VecAdd(cam.pos, VecScale(dir, d)), eye)) then
+				return nil                                                    -- (the crosshair is on the rest of the car)
+			end
 			if on and alive(on) then
 				local mn, mx = boundsOf(on)
 				local c = Vec(math.max(mn[1], math.min(mx[1], ex)), math.max(mn[2], math.min(mx[2], ey)), math.max(mn[3], math.min(mx[3], ez)))
@@ -262,7 +343,7 @@ local function aimed(p)
 	for i = 1, #boxes do
 		local b = boxes[i]
 		local c = b.c                                                     -- (plain numbers: a map may list thousands)
-		if (c[1] - ex) ^ 2 + (c[2] - ey) ^ 2 + (c[3] - ez) ^ 2 <= b.far and alive(b) then
+		if b.kind ~= "vehicle" and (c[1] - ex) ^ 2 + (c[2] - ey) ^ 2 + (c[3] - ez) ^ 2 <= b.far and alive(b) then
 			local mn, mx = boundsOf(b)
 			local t = 0
 			while t <= STORAGE_REACH + 4 and t < bestT do
@@ -296,6 +377,7 @@ end
 ---------------------------------------------------------------------------------------------------- server
 local function voxels(b)
 	if b.kind == "shape" then return GetShapeVoxelCount(b.h) end
+	if b.kind == "point" then return 0 end
 	local n = 0
 	for _, s in ipairs(GetBodyShapes(b.h)) do n = n + GetShapeVoxelCount(s) end
 	return n
@@ -332,8 +414,18 @@ local function forget(b)
 			break
 		end
 	end
-	local key = (b.kind == "body" and "b" .. b.h) or (b.kind == "shape" and "s" .. b.h) or ("p" .. b.id)
+	local key = ((b.kind == "body" or b.kind == "vehicle") and "b" .. b.h) or (b.kind == "shape" and "s" .. b.h) or ("p" .. b.id)
 	known[key] = false
+	if b.kind == "vehicle" then
+		for i = 1, #cars do
+			if cars[i] == b then
+				table.remove(cars, i)
+				break
+			end
+		end
+		if b.block and IsHandleValid(b.v) then RemoveTag(b.v, "nodrive") end
+		b.block = false
+	end
 end
 
 -- Broken or gone: what it held falls out there, and it is no container any more (its remains neither). A container
@@ -370,15 +462,70 @@ local function served(p)
 	return GetBool("inventory.present") and GetBool("inventory.ready." .. p) and not GetBool("inventory.block." .. p)
 end
 
+local function occupied(b)
+	for _, q in ipairs(GetAllPlayers()) do
+		if GetPlayerVehicle(q) == b.v then return true end
+	end
+	return false
+end
+
+-- E also gets a player into a vehicle, from any side of it (seen in game 2026-12-13: E at the back put the player
+-- in the driver's seat). So while somebody on foot has the crosshair on a boot, or has it open, that vehicle
+-- carries the game's tag nodrive (with it E did not get in); it comes off 0.4 s after. Never on a vehicle somebody
+-- sits in, never touched on one that had the tag by itself (a trailer).
+local function guard(dt, off)
+	if #cars == 0 then return end
+	local want = {}
+	if not off then
+		for _, p in ipairs(GetAllPlayers()) do
+			if opened[p] and opened[p].kind == "vehicle" then
+				want[opened[p]] = true
+			elseif GetPlayerHealth(p) > 0 and GetPlayerVehicle(p) == 0 then
+				local cam = GetPlayerCameraTransform(p)
+				local dir = TransformToParentVec(cam, Vec(0, 0, -1))
+				QueryRequire("physical")
+				QueryRejectPlayer(p)
+				local tb = GetToolBody(p)
+				if tb and tb ~= 0 then QueryRejectBody(tb) end
+				local hit, d, _, shape = QueryRaycast(cam.pos, dir, STORAGE_REACH + 4)
+				local b = hit and shape and shape ~= 0 and known["b" .. GetShapeBody(shape)] or nil
+				if b and b.kind == "vehicle" and inBoot(b, VecAdd(cam.pos, VecScale(dir, d)), GetPlayerEyeTransform(p).pos) then
+					want[b] = true
+				end
+			end
+		end
+	end
+	for i = 1, #cars do
+		local b = cars[i]
+		if not b.nodrive0 and IsHandleValid(b.v) then
+			if want[b] and not occupied(b) then
+				if not b.block then
+					SetTag(b.v, "nodrive")
+					b.block = true
+				end
+				b.blockT = 0.4
+			elseif b.block then
+				b.blockT = b.blockT - dt
+				if b.blockT <= 0 then
+					RemoveTag(b.v, "nodrive")
+					b.block = false
+				end
+			end
+		end
+	end
+end
+
 function server.init()
 	SetInt("storage.api", 1)
 	ClearKey("storage.opened")
 	shared.storageFurniture = GetInt("savegame.mod.furniture") ~= 2       -- (the option: 0 / 1 on, 2 off)
+	shared.storageVehicles = GetInt("savegame.mod.vehicles") ~= 2         -- (the same for the boots of vehicles)
 	scan()
 end
 
 local checkI = 0
 function server.tick(dt)
+	age = age + 1
 	scanT = scanT - dt
 	if scanT <= 0 then
 		scanT = STORAGE_SCAN
@@ -416,12 +563,14 @@ function server.tick(dt)
 		end
 	end
 	local off = GetBool("storage.off")
+	guard(dt, off)
 	for _, p in ipairs(GetAllPlayers()) do
 		local o = opened[p]
 		local now = GetInt("inventory.picked." .. p)
 		if o then
 			-- (E again shuts it: the Inventory's screen reads that key and clears inventory.open.<player>)
 			local gone = off or GetPlayerHealth(p) <= 0 or not served(p) or GetString("inventory.open." .. p) ~= o.cid
+				or GetPlayerVehicle(p) ~= 0
 			if not gone then
 				local mn, mx = boundsOf(o)
 				local e = GetPlayerEyeTransform(p).pos
@@ -437,7 +586,8 @@ function server.tick(dt)
 			pending[p] = nil
 			local b = q.b
 			if q.v == now and not off and alive(b) and GetPlayerHealth(p) > 0 and served(p)
-				and GetString("inventory.open." .. p) == "" then
+				and GetString("inventory.open." .. p) == "" and GetPlayerVehicle(p) == 0   -- (got into a car: that wins)
+				and not (b.kind == "vehicle" and occupied(b)) then
 				if b.lock ~= "" and not mayOpen(p, b.lock) then
 					SetString("locks.deny." .. p, b.lock)                 -- (Keys & Locks shows the notice, or picks it)
 				else
@@ -448,7 +598,7 @@ function server.tick(dt)
 				end
 			end
 		elseif not off and InputPressed("interact", p) and GetPlayerHealth(p) > 0 and served(p)
-			and GetString("inventory.open." .. p) == "" then
+			and GetString("inventory.open." .. p) == "" and GetPlayerVehicle(p) == 0 then
 			local b = aimed(p)
 			if b then pending[p] = {b = b, v = picked[p] or now} end
 		end
@@ -469,6 +619,7 @@ function client.init()
 end
 
 function client.tick(dt)
+	age = age + 1
 	furniture()
 	scanT = scanT - dt
 	if scanT <= 0 then

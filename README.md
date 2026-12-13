@@ -19,7 +19,8 @@ Press **E** on a bed, a desk, a crate or a toilet and it opens like a chest: its
 - Furniture that already opens by itself (a wardrobe with real doors, a locker) is left alone.
 - Anything a map marked as storage: a bunk, a berth, a key cabinet, a loose crate you can carry off.
 - **Furniture another modder modelled themselves is not recognised**, unless their map marks it (two tags, see below).
-- You can turn the game's furniture off in the mod's options and keep only what maps marked.
+- **The back of every car, van and truck is a boot**: stand behind it and press E. It travels with the car, and a wrecked car drops what was in it. At the sides E gets you in as always.
+- You can turn the game's furniture and the car boots off in the mod's options and keep only what maps marked.
 
 ## Locked storage
 With [Keys & Locks](https://steamcommunity.com/sharedfiles/filedetails/?id=3849008577) a map can lock a cabinet: it opens for whoever carries the key, or after picking the lock. Without that mod it is simply open.

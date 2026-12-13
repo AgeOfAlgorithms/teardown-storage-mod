@@ -68,6 +68,19 @@ count. Pieces with working doors (a joint) are left alone. The host can switch t
 
 - `nostorage` (tag on a body or a shape): never a container.
 - `storage.nofurniture = true` (registry, every machine, set in your init): none of it on this map.
+
+## Vehicles
+
+The back of every vehicle is a boot: stand behind a car, a van or a truck, look at its back and press E (6 to 12
+stacks by its length; a truck's is called Cargo space). It travels with the vehicle, and when the vehicle is wrecked
+what was in it falls out. At the sides E gets you into the vehicle as always. While somebody looks at a boot from
+behind, or has it open, the mod puts the game's tag `nodrive` on the vehicle (and takes it off again) so that E does
+not also put them in the driver's seat. No boot: a vehicle somebody sits in, one shorter than 2.5 m, one driven from
+its back (a fork lift).
+
+- `nostorage` (tag on the vehicle or its body): no boot.
+- `storage.novehicles = true` (registry, every machine): no boots on this map.
+- A vehicle body you tagged `storage=<slots>` yourself is your container (the whole body) and gets no boot on top.
 - Furniture you tagged yourself (`storage=..`) keeps your slots and name.
 - Furniture you modelled yourself is not recognised: tag it.
 
